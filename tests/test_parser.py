@@ -71,6 +71,34 @@ def test_unknown_columns_reordered_headers_and_quotes(tmp_path):
     assert parsed[-1]["unexpected_columns"] == ["Extra note"]
 
 
+@pytest.mark.parametrize("component_name", ["000123", "", " 00123 "])
+def test_output_cpn_uses_component_name_and_preserves_both_source_columns(tmp_path, component_name):
+    headers = ["CPN"] + CORE
+    values = primary(used_in="Demo Default (R1)")
+    values[2] = component_name
+    source = make_csv(tmp_path, [["legacy-source-value"] + values], headers)
+    before = source.read_bytes()
+    parsed = parse_export(source)
+    assert parsed[2][0]["CPN"] == component_name
+    assert parsed[3][0]["CPN"] == component_name
+    assert parsed[-1]["unexpected_columns"] == []
+    output = tmp_path / "out"
+    write_outputs(output, parsed)
+    assert read_csv(output / "manufacturer_fields.csv")[0]["CPN"] == component_name
+    assert read_csv(output / "usage.csv")[0]["CPN"] == component_name
+    cleaned = read_csv(output / "cleaned.csv")[0]
+    assert cleaned["CPN"] == "legacy-source-value"
+    assert cleaned["Component Name"] == component_name
+    assert source.read_bytes() == before
+
+
+def test_missing_component_name_does_not_fall_back_to_source_cpn(tmp_path):
+    headers = ["CPN" if h == "Component Name" else h for h in CORE]
+    source = make_csv(tmp_path, [primary()], headers)
+    with pytest.raises(InputError, match="Missing observed headers: Component Name"):
+        parse_export(source)
+
+
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "cp1252"])
 def test_known_encodings_and_unicode(tmp_path, encoding):
     source = make_csv(tmp_path, [primary(manufacturer="Exämple µ")], encoding=encoding)

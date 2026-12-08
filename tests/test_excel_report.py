@@ -20,7 +20,7 @@ def source_csv(tmp_path, rows):
         writer.writerow(KNOWN)
         for overrides in rows:
             values = {"Manufacturer Part Number": "part: 00001, manufacturer: Example Co",
-                      "Manufacturer": "Example Co", "CPN": "00002",
+                      "Manufacturer": "Example Co", "Component Name": "00002",
                       "Description": "Synthetic component", "Lifecycle": "Production"}
             values.update(overrides)
             writer.writerow([values.get(h, "") for h in KNOWN])
@@ -150,7 +150,7 @@ def test_variant_spacing_and_parentheses_are_preserved():
 
 
 def test_excel_literal_text_and_crlf_are_preserved(tmp_path):
-    source = source_csv(tmp_path, [{"CPN": "=literal", "Description": 'A & B < C\r\n"quoted"',
+    source = source_csv(tmp_path, [{"Component Name": "=literal", "Description": 'A & B < C\r\n"quoted"',
                                    "Used In": "Demo Default (R1)"}])
     report = build_report(parse_export(source))
     content = workbook_bytes(report)
@@ -239,7 +239,7 @@ def test_excel_extracts_primary_without_a_separate_manufacturer_column(tmp_path)
     source = tmp_path / "synthetic.csv"
     headers = [""] + [h for h in KNOWN if h != "Manufacturer"]
     values = {"Manufacturer Part Number": "part: 00001, manufacturer: Example Components",
-              "CPN": "00002", "Description": "Synthetic part", "Lifecycle": "Production",
+              "Component Name": "00002", "Description": "Synthetic part", "Lifecycle": "Production",
               "Used In": "Demo Board Default (C1,C2)"}
     with source.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
@@ -253,3 +253,28 @@ def test_excel_extracts_primary_without_a_separate_manufacturer_column(tmp_path)
     assert report["L3"] == 2
     _, original = cells(content, 3)
     assert "Manufacturer" not in original.values()
+
+
+def test_excel_cpn_comes_from_component_name_even_when_source_has_cpn(tmp_path):
+    source = tmp_path / "synthetic.csv"
+    headers = KNOWN + ["CPN"]
+    with source.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(headers)
+        for component_name, source_cpn in [("000123", "legacy-one"), ("", "legacy-two")]:
+            values = {"Component Name": component_name, "CPN": source_cpn,
+                      "Manufacturer Part Number": "part: 00001, manufacturer: Example Co",
+                      "Manufacturer": "Example Co", "Used In": "Demo Default (R1,R2)"}
+            writer.writerow([values.get(h, "") for h in headers])
+    output = tmp_path / "out"
+    assert main([str(source), "--output-dir", str(output), "--excel"]) == 0
+    content = (output / "parts_in_use.xlsx").read_bytes()
+    _, report = cells(content)
+    assert report["A1"] == "CPN"
+    assert report["A3"] == "000123" and report["A4"] == ""
+    assert report["L3"] == report["L4"] == 2
+    _, usage = cells(content, 2)
+    assert usage["D1"] == "CPN"
+    assert usage["D2"] == "000123" and usage["D3"] == ""
+    _, original = cells(content, 3)
+    assert {"Component Name", "CPN", "legacy-one", "legacy-two"} <= set(original.values())

@@ -93,7 +93,7 @@ def build_report(parsed):
         values = dict(zip(headers, record["fields"]))
         part = primary.get(number, {})
         extracted = part.get("status") in ("composite_wrapper_extracted", "manufacturer_conflict")
-        row = [values.get("CPN", ""), values.get("Description", ""),
+        row = [values.get("Component Name", ""), values.get("Description", ""),
                part.get("manufacturer_text", "") if extracted else "",
                values.get("Lifecycle", ""), part.get("mpn_text", "") if extracted else ""]
         for pair in range(1, 4):

@@ -14,7 +14,7 @@ import sys
 from excel_report import ReportError, build_report, workbook_bytes
 
 
-CORE = ["Manufacturer Part Number", "Manufacturer", "CPN", "Used In",
+CORE = ["Manufacturer Part Number", "Manufacturer", "Component Name", "Used In",
         "Description", "Lifecycle"]
 REQUIRED_HEADERS = [name for name in CORE if name != "Manufacturer"]
 PAIRS = [(f"Manufacturer {i}", f"Manufacturer Part Number {i}")
@@ -112,7 +112,8 @@ def parse_export(source, encoding="utf-8-sig", backslash_escaped_quotes=False):
 
     if empty_leading_column:
         issue("empty_leading_column_preserved", severity="info", source_column_number=1)
-    unexpected = [h for h in named_headers if h not in KNOWN]
+    # A source CPN column is retained as raw metadata, not used as the report CPN.
+    unexpected = [h for h in named_headers if h not in KNOWN and h != "CPN"]
     if unexpected:
         issue("unexpected_columns_preserved", columns=unexpected)
     absent_optional = [h for h in ["Manufacturer"] + [name for pair in PAIRS for name in pair]
@@ -166,7 +167,7 @@ def parse_export(source, encoding="utf-8-sig", backslash_escaped_quotes=False):
                       ("source_record", "source_line_start", "source_line_end")}
 
         def add_manufacturer(origin, manufacturer_raw, mpn_raw, manufacturer, mpn, status):
-            manufacturer_fields.append({**provenance, "CPN": values.get("CPN", ""),
+            manufacturer_fields.append({**provenance, "CPN": values.get("Component Name", ""),
                 "origin": origin, "manufacturer_cell_raw": manufacturer_raw,
                 "mpn_cell_raw": mpn_raw, "manufacturer_text": manufacturer,
                 "mpn_text": mpn, "status": status})
@@ -210,7 +211,7 @@ def parse_export(source, encoding="utf-8-sig", backslash_escaped_quotes=False):
         used_in = values.get("Used In", "")
         if used_in.strip():
             for index, label in enumerate(re.split(r"\r\n|\r|\n", used_in), 1):
-                usage.append({**provenance, "CPN": values.get("CPN", ""),
+                usage.append({**provenance, "CPN": values.get("Component Name", ""),
                               "usage_line_number": index, "usage_label_raw": label,
                               "used_in_raw": used_in})
                 if not label.strip():
@@ -241,6 +242,8 @@ def parse_export(source, encoding="utf-8-sig", backslash_escaped_quotes=False):
         "unexpected_columns": unexpected, "absent_optional_columns": absent_optional,
         "exact_duplicate_groups": list(duplicate_groups.values()), "issues": issues,
         "interpretation": {
+            "cpn": "Derived output CPN columns copy Component Name exactly. Any source CPN "
+                   "column is preserved only in cleaned.csv and Source data; it is not a fallback.",
             "normalization": "None: no case folding, trimming, MPN splitting, or identity matching. "
                              "Only exact primary wrapper extraction and usage newline separation.",
             "usage": "Opaque display label lines; not project/release/variant IDs or quantities. "

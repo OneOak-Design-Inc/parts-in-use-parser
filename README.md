@@ -12,7 +12,7 @@ From this repository in PowerShell, using an installed Python 3.11+ interpreter:
 
 ```powershell
 python --version
-python .\parse_parts_in_use.py .\example.csv --output-dir .\reports\my-review
+python .\parse_parts_in_use.py .\tests\fixtures\synthetic.csv --output-dir .\reports\my-review
 ```
 
 If `python` is unavailable, use your Python executable's full path or the Windows
@@ -90,8 +90,15 @@ assigned. A Description in that excerpt uses a backslash-escaped quote for an
 inch mark. That excerpt establishes the need for the explicit quote option;
 it does not establish the full file's encoding or completeness.
 
-`CPN` is preserved as exported text; this tool does not establish it as a stable
-managed Workspace component or revision identifier. `Used In` contains line-separated
+The original sample's `CPN` column is preserved as source text; this tool does not
+establish it as a stable managed Workspace component or revision identifier.
+As requested on 2026-12-08, the derived output heading **CPN** now takes its value
+from the source **Component Name** column, copied exactly as text. That column is
+required; the tool does not fall back to source `CPN`, even for blank names.
+The original columns remain intact in `cleaned.csv` and the workbook's
+**Source data** sheet. Older exports containing only `CPN` need an export with
+`Component Name` before they can be processed with this mapping.
+`Used In` contains line-separated
 display labels with parenthesized designator-like text and sometimes bracketed
 text. Their relationship to project, release, board revision, or assembly variant
 identities is unverified. Description and Lifecycle are exported values, with
@@ -170,7 +177,8 @@ headers, and uses the empty string key (`""`) for that column's cell counts.
 Any data in that unnamed column, including whitespace, fails before outputs are
 written and identifies the physical line. Other blank headers, duplicate headers,
 missing required headers, or headers beginning with `__piu_` fail explicitly.
-The five unnumbered headers other than `Manufacturer` are required. The separate
+Required headers are `Manufacturer Part Number`, `Component Name`, `Used In`,
+`Description`, and `Lifecycle`. The separate
 `Manufacturer` column is optional: both the primary manufacturer and MPN come
 from the `manufacturer:` and `part:` values in `Manufacturer Part Number`.
 No missing source column is synthesized. If a separate manufacturer column is
@@ -191,11 +199,11 @@ Import-Csv .\reports\my-review\manufacturer_fields.csv |
     Select-Object source_record, CPN, origin, manufacturer_text, mpn_text, status
 ```
 
-For displayed usage labels associated with an exact exported CPN string:
+For displayed usage labels associated with an exact exported Component Name:
 
 ```powershell
 Import-Csv .\reports\my-review\usage.csv |
-    Where-Object { $_.CPN -eq 'your exported CPN' } |
+    Where-Object { $_.CPN -eq 'your exported component name' } |
     Select-Object source_record, usage_label_raw
 ```
 
@@ -223,6 +231,11 @@ The first sheet, **Parts in Use**, has two header rows. The fixed columns are:
 CPN, Description, Manufacturer 1, Lifecycle, MPN 1,
 Manufacturer 2, MPN 2, Manufacturer 3, MPN 3, Manufacturer 4, MPN 4
 ```
+
+The displayed `CPN` column uses source `Component Name`, also in **Usage details**,
+`manufacturer_fields.csv`, and `usage.csv`. Source `CPN`, when present, remains
+separate raw metadata in `cleaned.csv` and **Source data**. Names, leading zeroes,
+spaces and blank values are preserved without matching or deduplication.
 
 Each board name is merged across its variant columns in the first header row;
 variants are in the second row. The fixed column headings span both header rows.
@@ -292,6 +305,13 @@ and in the CLI error/warning totals; error-severity issues produce exit code 2.
 
 Validation record:
 
+- **68 offline pytest cases passed on Python 3.12.14 / Windows on 2026-12-08.**
+  Regression checks verify that output CPN values use `Component Name` in both
+  derived CSVs and Excel sheets, even when a different source CPN is present.
+  Leading zeroes, spaces, blank names, original headers/values and reference
+  counts are preserved; a missing Component Name header fails without falling
+  back to CPN. The synthetic fixture now uses Component Name. This mapping has
+  not yet been checked against the owner's full real export.
 - **63 offline pytest cases passed on Python 3.12.14 / Windows on 2026-11-25.** Tests cover
   both observed field layouts, reordered/extra columns, leading zeroes, spaces,
   quoted commas/doubled quotes, multiline and large cells, explicit encodings,
@@ -373,7 +393,7 @@ python -m venv .venv
 
 The Codex sandbox's default temporary directory was unavailable during validation.
 The latest successful full-suite run used
-`--basetemp=reports/pytest-banding-check` after
+`--basetemp=reports/pytest-component-name-check` after
 creating `reports/`. If needed, choose a disposable test directory under this
 repository with an existing parent; pytest deletes its basetemp on reuse.
 

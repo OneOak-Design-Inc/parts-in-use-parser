@@ -11,6 +11,9 @@ CSV exports. Keep it substantially simpler than a Workspace reporting app.
   guess identities, or convert identifiers to numbers.
 - Preserve original values and physical source line numbers. Missing data is not
   zero usage. Usage labels are not stable project/release/variant identifiers.
+- Output columns labeled CPN use the source Component Name value exactly as text.
+  Component Name is required; never fall back to the source CPN column. Preserve
+  original source columns separately in cleaned.csv and the Source data sheet.
 - Distinguish exported manufacturer parts from managed library components. Do
   not infer complete Part Choices, unused components, quantities, historical
   revisions, or manufacturing demand.
